@@ -1573,7 +1573,7 @@ Interpreter.prototype.initArray = function(globalObject) {
       "if (!this || typeof callback !== 'function') throw TypeError();",
       "var o = Object(this), len = o.length >>> 0;",
       "var k = 0, value;",
-      "if (arguments.length === 2) {",
+      "if (arguments.length >= 2) {",
         "value = arguments[1];",
       "} else {",
         "while (k < len && !(k in o)) k++;",
