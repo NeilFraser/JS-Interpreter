@@ -3806,7 +3806,7 @@ Interpreter.prototype.runFunction = function(pseudoObj, funcName) {
   var oldStack = this.stateStack;
   var oldPaused = this.paused_;
   this.paused_ = false;
-  var endTime = Date.now() + this.TOSTRING_VALUEOF_TIMEOUT;
+  var endTime = Date.now() + this['TOSTRING_VALUEOF_TIMEOUT'];
   // Create a new Program that runs this one function.
   var code = 'this.' + funcName + '();';
   var ast = this.parse_(code, 'runFunctionCode');
