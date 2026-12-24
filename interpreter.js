@@ -2328,9 +2328,14 @@ Interpreter.prototype.initError = function(globalObject) {
           thisInterpreter.populateError(newError, opt_message);
           return newError;
         }, true);
+    // The native function is anonymous, so set the name explicitly.
+    thisInterpreter.setProperty(constructor, 'name', name,
+        Interpreter.READONLY_NONENUMERABLE_DESCRIPTOR);
     thisInterpreter.setProperty(constructor, 'prototype',
         thisInterpreter.createObject(thisInterpreter.ERROR),
         Interpreter.NONCONFIGURABLE_READONLY_NONENUMERABLE_DESCRIPTOR);
+    thisInterpreter.setProperty(constructor.properties['prototype'],
+        'constructor', constructor, Interpreter.NONENUMERABLE_DESCRIPTOR);
     thisInterpreter.setProperty(constructor.properties['prototype'], 'name',
         name, Interpreter.NONENUMERABLE_DESCRIPTOR);
     thisInterpreter.setProperty(globalObject, name, constructor,
