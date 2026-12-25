@@ -4835,6 +4835,11 @@ Interpreter.prototype['stepTryStatement'] = function(stack, state, node) {
     return new Interpreter.State(node.finalizer, state.scope);
   }
   stack.pop();
+  if (state.cv && state.cv.type === Interpreter.Completion.BREAK &&
+      state.labels && state.labels.indexOf(state.cv.label) !== -1) {
+    // Break to a label on this try statement.  The break ends here.
+    return;
+  }
   if (state.cv) {
     // There was no catch handler, or the catch/finally threw an error.
     // Throw the error up to a higher try.
