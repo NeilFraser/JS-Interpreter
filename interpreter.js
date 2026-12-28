@@ -1388,7 +1388,7 @@ Interpreter.prototype.initArray = function(globalObject) {
       "} else {",
         "end = len;",
       "}",
-      "var size = end - start;",
+      "var size = Math.max(0, end - start);",
       "var cloned = new Array(size);",
       "for (var i = 0; i < size; i++) {",
         "if ((start + i) in o) {",
