@@ -3812,23 +3812,25 @@ Interpreter.prototype.runFunction = function(pseudoObj, funcName) {
   var oldPaused = this.paused_;
   this.paused_ = false;
   var endTime = Date.now() + this['TOSTRING_VALUEOF_TIMEOUT'];
-  // Create a new Program that runs this one function.
+  // Run this function on top of the caller stack.  This allows an exception
+  // to unwind to an enclosing try/catch in the caller rather than being
+  // mistaken for an unhandled exception in a separate temporary Program.
   var code = 'this.' + funcName + '();';
   var ast = this.parse_(code, 'runFunctionCode');
-  var programState = new Interpreter.State(ast, this.globalScope);
-  programState.done = false;
   try {
-    this.stateStack = [programState];
-    this.step();  // Process the Program node.
+    var expressionState =
+        new Interpreter.State(ast.body[0], this.globalScope);
+    this.stateStack = oldStack.concat([expressionState]);
     this.step();  // Process the ExpressionStatement node.
-    this.step();  // First step of the CallExpression node.
+    this.step();  // Process the CallExpression node.
     // Reach into the MemberExpression state and set the object.
     // The code above says 'this' but we want it to be the pseudoObj.
     var state = this.stateStack[this.stateStack.length - 1];
     state.value = pseudoObj;
     state.doneObject_ = true;
     // Continue processing the CallExpression node.
-    while (!this.paused_ && this.step()) {
+    while (!this.paused_ && this.stateStack.length > oldStack.length &&
+           this.step()) {
       if (endTime < Date.now()) {
         this.throwException(this.EVAL_ERROR,
             'Timeout while calling ' + funcName);
