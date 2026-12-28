@@ -2087,7 +2087,8 @@ Interpreter.prototype.initDate = function(globalObject) {
       'setUTCFullYear', 'setUTCHours', 'setUTCMilliseconds', 'setUTCMinutes',
       'setUTCMonth', 'setUTCSeconds', 'setYear',
       'toDateString', 'toJSON', 'toGMTString', 'toLocaleDateString',
-      'toLocaleString', 'toLocaleTimeString', 'toTimeString', 'toUTCString'];
+      'toLocaleString', 'toLocaleTimeString', 'toTimeString', 'toUTCString',
+      'valueOf'];
   for (var i = 0; i < functions.length; i++) {
     wrapper = (function(nativeFunc) {
       return function(var_args) {
@@ -3844,6 +3845,21 @@ Interpreter.prototype.runFunction = function(pseudoObj, funcName) {
 };
 
 /**
+ * The `+` and `==` operators convert a Date to a string, but every other object
+ * to its valueOf.  See section 9.1 of the ES5.1 spec.
+ * @param {Interpreter.Value} value Operand.
+ * @returns {Interpreter.Value} String if the operand is a Date, otherwise the
+ *     unchanged operand.
+ * @private
+ */
+Interpreter.prototype.dateToString_ = function(value) {
+  if (value instanceof Interpreter.Object && value.data instanceof Date) {
+    return String(value);
+  }
+  return value;
+};
+
+/**
  * Typedef for JS values.
  * @typedef {!Interpreter.Object|boolean|number|string|undefined|null}
  */
@@ -4033,7 +4049,9 @@ Interpreter.prototype['stepAssignmentExpression'] =
   var rightValue = state.value;
   switch (node.operator) {
     case '=':    value =    rightValue; break;
-    case '+=':   value +=   rightValue; break;
+    case '+=':
+      value = this.dateToString_(value) + this.dateToString_(rightValue);
+      break;
     case '-=':   value -=   rightValue; break;
     case '*=':   value *=   rightValue; break;
     case '/=':   value /=   rightValue; break;
@@ -4072,6 +4090,19 @@ Interpreter.prototype['stepBinaryExpression'] = function(stack, state, node) {
   var leftValue = state.leftValue_;
   var rightValue = state.value;
   var value;
+  if (node.operator === '+') {
+    leftValue = this.dateToString_(leftValue);
+    rightValue = this.dateToString_(rightValue);
+  } else if (node.operator === '==' || node.operator === '!=') {
+    // Objects are only converted when compared with a primitive value.
+    if (!(rightValue instanceof Interpreter.Object) &&
+        rightValue !== undefined && rightValue !== null) {
+      leftValue = this.dateToString_(leftValue);
+    } else if (!(leftValue instanceof Interpreter.Object) &&
+        leftValue !== undefined && leftValue !== null) {
+      rightValue = this.dateToString_(rightValue);
+    }
+  }
   switch (node.operator) {
     case '==':  value = leftValue ==  rightValue; break;
     case '!=':  value = leftValue !=  rightValue; break;
