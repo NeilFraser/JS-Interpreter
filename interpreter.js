@@ -3822,7 +3822,7 @@ Interpreter.prototype.runFunction = function(pseudoObj, funcName) {
         new Interpreter.State(ast.body[0], this.globalScope);
     this.stateStack = oldStack.concat([expressionState]);
     this.step();  // Process the ExpressionStatement node.
-    this.step();  // Process the CallExpression node.
+    this.step();  // First step of the CallExpression node.
     // Reach into the MemberExpression state and set the object.
     // The code above says 'this' but we want it to be the pseudoObj.
     var state = this.stateStack[this.stateStack.length - 1];
