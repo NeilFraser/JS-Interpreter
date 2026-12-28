@@ -1081,17 +1081,36 @@ Interpreter.prototype.initObject = function(globalObject) {
 
   // Instance methods on Object.
   wrapper = function toString() {
+    var className = 'Object';
+    var value = this;
     if (this instanceof Interpreter.Object) {
-      if (this.data !== undefined) {
-        // RegExp, Date, and boxed primitives.
-        return String(this.data);
-      }
-      return '[object ' + this.class + ']';
+      className = this.class;
+      // RegExp, Date, and boxed primitives.
+      value = this.data;
     }
-    // Primitive.
-    return String(this);
+    if (value instanceof Date) {
+      className = 'Date';
+    } else if (value instanceof RegExp) {
+      className = 'RegExp';
+    } else if (typeof value === 'string') {
+      className = 'String';
+    } else if (typeof value === 'number') {
+      className = 'Number';
+    } else if (typeof value === 'boolean') {
+      className = 'Boolean';
+    } else if (this === undefined) {
+      className = 'Undefined';
+    } else if (this === null) {
+      className = 'Null';
+    }
+    return '[object ' + className + ']';
   };
   this.setNativeFunctionPrototype(this.OBJECT, 'toString', wrapper);
+
+  wrapper = function toLocaleString() {
+    throwIfNullUndefined(this);
+    return String(this);
+  };
   this.setNativeFunctionPrototype(this.OBJECT, 'toLocaleString', wrapper);
 
   wrapper = function valueOf() {
@@ -1714,6 +1733,8 @@ Interpreter.prototype.initString = function(globalObject) {
                                     String.prototype[functions[i]]);
   }
 
+  this.setDataToString_(this.STRING, 'string');
+
   wrapper = function localeCompare(compareString, locales, options) {
     locales = thisInterpreter.pseudoToNative(locales);
     options = thisInterpreter.pseudoToNative(options);
@@ -1952,6 +1973,9 @@ Interpreter.prototype.initBoolean = function(globalObject) {
   this.setProperty(globalObject, 'Boolean', this.BOOLEAN,
       Interpreter.NONENUMERABLE_DESCRIPTOR);
   this.BOOLEAN.properties['prototype'].data = false;
+
+  // Instance methods on Boolean.
+  this.setDataToString_(this.BOOLEAN, 'boolean');
 };
 
 /**
@@ -2106,6 +2130,8 @@ Interpreter.prototype.initDate = function(globalObject) {
     this.setNativeFunctionPrototype(this.DATE, functions[i], wrapper);
   }
 
+  this.setDataToString_(this.DATE, Date);
+
   // Unlike the previous instance methods, toISOString may throw.
   wrapper = function toISOString() {
     try {
@@ -2169,6 +2195,8 @@ Interpreter.prototype.initRegExp = function(globalObject) {
       Interpreter.READONLY_NONENUMERABLE_DESCRIPTOR);
   this.setProperty(this.REGEXP_PROTO, 'source', '(?:)',
       Interpreter.READONLY_NONENUMERABLE_DESCRIPTOR);
+
+  this.setDataToString_(this.REGEXP, RegExp);
 
   // Use polyfill to avoid complexity of regexp threads.
   this.polyfills_.push(
@@ -3167,6 +3195,28 @@ Interpreter.prototype.setProperty.placeholderGet_ =
     function() {throw Error('Placeholder getter');};
 Interpreter.prototype.setProperty.placeholderSet_ =
     function() {throw Error('Placeholder setter');};
+
+/**
+ * Give the prototype of a class its own toString function, which returns the
+ * object's data as a string.
+ * @param {!Interpreter.Object} obj Constructor of the class.
+ * @param {string|!Function} type What the data has to be: name of a primitive
+ *     type, or a native constructor.
+ * @private
+ */
+Interpreter.prototype.setDataToString_ = function(obj, type) {
+  var thisInterpreter = this;
+  var wrapper = function toString() {
+    var value = (this instanceof Interpreter.Object) ? this.data : this;
+    if (typeof type === 'string' ? typeof value !== type :
+        !(value instanceof type)) {
+      thisInterpreter.throwException(thisInterpreter.TYPE_ERROR,
+          'toString called on incompatible object');
+    }
+    return String(value);
+  };
+  this.setNativeFunctionPrototype(obj, 'toString', wrapper);
+};
 
 /**
  * Convenience method for adding a native function as a non-enumerable property
