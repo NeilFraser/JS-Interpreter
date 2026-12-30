@@ -4294,7 +4294,8 @@ Interpreter.prototype['stepCallExpression'] = function(stack, state, node) {
   } else {
     // Execution complete.  Put the return value on the stack.
     stack.pop();
-    if (state.isConstructor && typeof state.value !== 'object') {
+    if (state.isConstructor &&
+        (typeof state.value !== 'object' || state.value === null)) {
       // Normal case for a constructor is to use the `this` value.
       stack[stack.length - 1].value = state.funcThis_;
     } else {
