@@ -1991,7 +1991,7 @@ Interpreter.prototype.initNumber = function(globalObject) {
       return Number(this).toExponential(fractionDigits);
     } catch (e) {
       // Throws if fractionDigits isn't within 0-20.
-      thisInterpreter.throwException(thisInterpreter.ERROR, e.message);
+      thisInterpreter.throwException(thisInterpreter.RANGE_ERROR, e.message);
     }
   };
   this.setNativeFunctionPrototype(this.NUMBER, 'toExponential', wrapper);
@@ -2001,7 +2001,7 @@ Interpreter.prototype.initNumber = function(globalObject) {
       return Number(this).toFixed(digits);
     } catch (e) {
       // Throws if digits isn't within 0-20.
-      thisInterpreter.throwException(thisInterpreter.ERROR, e.message);
+      thisInterpreter.throwException(thisInterpreter.RANGE_ERROR, e.message);
     }
   };
   this.setNativeFunctionPrototype(this.NUMBER, 'toFixed', wrapper);
@@ -2011,7 +2011,7 @@ Interpreter.prototype.initNumber = function(globalObject) {
       return Number(this).toPrecision(precision);
     } catch (e) {
       // Throws if precision isn't within range (depends on implementation).
-      thisInterpreter.throwException(thisInterpreter.ERROR, e.message);
+      thisInterpreter.throwException(thisInterpreter.RANGE_ERROR, e.message);
     }
   };
   this.setNativeFunctionPrototype(this.NUMBER, 'toPrecision', wrapper);
@@ -2021,7 +2021,7 @@ Interpreter.prototype.initNumber = function(globalObject) {
       return Number(this).toString(radix);
     } catch (e) {
       // Throws if radix isn't within 2-36.
-      thisInterpreter.throwException(thisInterpreter.ERROR, e.message);
+      thisInterpreter.throwException(thisInterpreter.RANGE_ERROR, e.message);
     }
   };
   this.setNativeFunctionPrototype(this.NUMBER, 'toString', wrapper);
