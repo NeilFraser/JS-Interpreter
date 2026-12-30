@@ -3149,6 +3149,13 @@ Interpreter.prototype.setProperty = function(obj, name, value, opt_descriptor) {
         this.throwException(this.TYPE_ERROR, "Cannot set property '" + name +
             "' of object '" + obj + "' which only has a getter");
       }
+    } else if (defObj !== obj && !Object.getOwnPropertyDescriptor(
+        defObj.properties, name).writable) {
+      // An inherited read only property can't be shadowed by assignment.
+      if (strict) {
+        this.throwException(this.TYPE_ERROR, "Cannot assign to read only " +
+            "property '" + name + "' of object '" + obj + "'");
+      }
     } else {
       // No setter, simple assignment.
       try {
