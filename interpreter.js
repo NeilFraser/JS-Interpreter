@@ -4828,7 +4828,8 @@ Interpreter.prototype['stepTryStatement'] = function(stack, state, node) {
     return new Interpreter.State(node.block, state.scope);
   }
   if (state.cv && state.cv.type === Interpreter.Completion.THROW &&
-      !state.doneHandler_ && node.handler) {
+      !state.doneHandler_ && !state.doneFinalizer_ && node.handler) {
+    // Errors thrown by the finalizer are not for this statement's handler.
     state.doneHandler_ = true;
     // Create a new scope and add the error variable.
     var scope = this.createSpecialScope(state.scope);
