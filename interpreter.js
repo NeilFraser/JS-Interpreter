@@ -2309,6 +2309,7 @@ Interpreter.prototype.initError = function(globalObject) {
   }, true);
   this.setProperty(globalObject, 'Error', this.ERROR,
       Interpreter.NONENUMERABLE_DESCRIPTOR);
+  this.ERROR.properties['prototype'].class = 'Error';
   this.setProperty(this.ERROR.properties['prototype'], 'message', '',
       Interpreter.NONENUMERABLE_DESCRIPTOR);
   this.setProperty(this.ERROR.properties['prototype'], 'name', 'Error',
@@ -2343,7 +2344,7 @@ Interpreter.prototype.initError = function(globalObject) {
     } finally {
       cycles.pop();
     }
-    return message ? name + ': ' + message : String(name);
+    return !name ? message : (message ? name + ': ' + message : String(name));
   };
   this.setNativeFunctionPrototype(this.ERROR, 'toString', wrapper);
 
