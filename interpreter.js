@@ -3238,11 +3238,17 @@ Interpreter.prototype.createScope = function(node, parentScope) {
   if (parentScope && parentScope.strict) {
     strict = true;
   } else {
-    var firstNode = node.body && node.body[0];
-    if (firstNode && firstNode.expression &&
-        firstNode.expression.type === 'Literal' &&
-        firstNode.expression.value === 'use strict') {
-      strict = true;
+    for (var i = 0, stmt; node.body && (stmt = node.body[i]); i++) {
+      if (stmt.type !== 'ExpressionStatement' ||
+          stmt.expression.type !== 'Literal' ||
+          typeof stmt.expression.value !== 'string') {
+        break;
+      }
+      if (stmt.expression.raw === "'use strict'" ||
+          stmt.expression.raw === '"use strict"') {
+        strict = true;
+        break;
+      }
     }
   }
   var object = this.createObjectProto(null);
