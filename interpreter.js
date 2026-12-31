@@ -2116,6 +2116,16 @@ Interpreter.prototype.initDate = function(globalObject) {
     }
   };
   this.setNativeFunctionPrototype(this.DATE, 'toISOString', wrapper);
+
+  // valueOf takes 0 arguments (unlike the generic wrapper above whose length is 1).
+  wrapper = function valueOf() {
+    if (!(this && this.data instanceof Date)) {
+      thisInterpreter.throwException(thisInterpreter.TYPE_ERROR,
+          'valueOf not called on a Date');
+    }
+    return this.data.valueOf();
+  };
+  this.setNativeFunctionPrototype(this.DATE, 'valueOf', wrapper);
 };
 
 /**
