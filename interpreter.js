@@ -4079,7 +4079,16 @@ Interpreter.prototype['stepAssignmentExpression'] =
   var rightValue = state.value;
   switch (node.operator) {
     case '=':    value =    rightValue; break;
-    case '+=':   value +=   rightValue; break;
+    case '+=':
+      if (value instanceof Interpreter.Object && value.data instanceof Date) {
+        value = value.toString();
+      }
+      if (rightValue instanceof Interpreter.Object &&
+          rightValue.data instanceof Date) {
+        rightValue = rightValue.toString();
+      }
+      value += rightValue;
+      break;
     case '-=':   value -=   rightValue; break;
     case '*=':   value *=   rightValue; break;
     case '/=':   value /=   rightValue; break;
@@ -4127,7 +4136,17 @@ Interpreter.prototype['stepBinaryExpression'] = function(stack, state, node) {
     case '>=':  value = leftValue >=  rightValue; break;
     case '<':   value = leftValue <   rightValue; break;
     case '<=':  value = leftValue <=  rightValue; break;
-    case '+':   value = leftValue +   rightValue; break;
+    case '+':
+      if (leftValue instanceof Interpreter.Object &&
+          leftValue.data instanceof Date) {
+        leftValue = leftValue.toString();
+      }
+      if (rightValue instanceof Interpreter.Object &&
+          rightValue.data instanceof Date) {
+        rightValue = rightValue.toString();
+      }
+      value = leftValue + rightValue;
+      break;
     case '-':   value = leftValue -   rightValue; break;
     case '*':   value = leftValue *   rightValue; break;
     case '/':   value = leftValue /   rightValue; break;
