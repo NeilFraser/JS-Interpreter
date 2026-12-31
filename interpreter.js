@@ -1952,6 +1952,28 @@ Interpreter.prototype.initBoolean = function(globalObject) {
   this.setProperty(globalObject, 'Boolean', this.BOOLEAN,
       Interpreter.NONENUMERABLE_DESCRIPTOR);
   this.BOOLEAN.properties['prototype'].data = false;
+
+  // Instance methods on Boolean.
+  var unwrapBoolean = function(value, name) {
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    if (value instanceof Interpreter.Object && typeof value.data === 'boolean') {
+      return value.data;
+    }
+    thisInterpreter.throwException(thisInterpreter.TYPE_ERROR,
+        name + ' not called on a Boolean');
+  };
+
+  wrapper = function toString() {
+    return unwrapBoolean(this, 'toString') ? 'true' : 'false';
+  };
+  this.setNativeFunctionPrototype(this.BOOLEAN, 'toString', wrapper);
+
+  wrapper = function valueOf() {
+    return unwrapBoolean(this, 'valueOf');
+  };
+  this.setNativeFunctionPrototype(this.BOOLEAN, 'valueOf', wrapper);
 };
 
 /**
