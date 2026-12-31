@@ -3381,7 +3381,10 @@ Interpreter.prototype.populateScope_ = function(node, scope) {
                 if (prop[i] && prop[i].constructor === nodeClass) {
                   childCache = this.populateScope_(prop[i], scope);
                   for (var name in childCache) {
-                    variableCache[name] = childCache[name];
+                    // A var doesn't replace a function with the same name.
+                    if (childCache[name] !== true || !variableCache[name]) {
+                      variableCache[name] = childCache[name];
+                    }
                   }
                 }
               }
@@ -3389,7 +3392,9 @@ Interpreter.prototype.populateScope_ = function(node, scope) {
               if (prop.constructor === nodeClass) {
                 childCache = this.populateScope_(prop, scope);
                 for (var name in childCache) {
-                  variableCache[name] = childCache[name];
+                  if (childCache[name] !== true || !variableCache[name]) {
+                    variableCache[name] = childCache[name];
+                  }
                 }
               }
             }
@@ -3402,8 +3407,11 @@ Interpreter.prototype.populateScope_ = function(node, scope) {
   }
   for (var name in variableCache) {
     if (variableCache[name] === true) {
-      this.setProperty(scope.object, name, undefined,
-          Interpreter.VARIABLE_DESCRIPTOR);
+      // Redeclaring an existing variable (e.g. in eval) keeps its value.
+      if (!(name in scope.object.properties)) {
+        this.setProperty(scope.object, name, undefined,
+            Interpreter.VARIABLE_DESCRIPTOR);
+      }
     } else {
       this.setProperty(scope.object, name,
           this.createFunction(variableCache[name], scope),
@@ -4226,15 +4234,20 @@ Interpreter.prototype['stepCallExpression'] = function(stack, state, node) {
     var funcNode = func.node;
     if (funcNode) {
       var scope = this.createScope(funcNode.body, func.parentScope);
+      // Functions declared in the body replace arguments with the same name.
+      var declared = funcNode.body.variableCache_;
       // Build arguments variable.
-      var argsList = this.createArray();
-      for (var i = 0; i < state.arguments_.length; i++) {
-        this.setProperty(argsList, i, state.arguments_[i]);
+      if (!declared['arguments'] || declared['arguments'] === true) {
+        var argsList = this.createArray();
+        for (var i = 0; i < state.arguments_.length; i++) {
+          this.setProperty(argsList, i, state.arguments_[i]);
+        }
+        this.setProperty(scope.object, 'arguments', argsList);
       }
-      this.setProperty(scope.object, 'arguments', argsList);
       // Add all arguments (may clobber 'arguments' if a param is named such).
       for (var i = 0; i < funcNode.params.length; i++) {
         var paramName = funcNode.params[i].name;
+        if (declared[paramName] && declared[paramName] !== true) continue;
         var paramValue = state.arguments_.length > i ? state.arguments_[i] :
             undefined;
         this.setProperty(scope.object, paramName, paramValue);
