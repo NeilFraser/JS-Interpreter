@@ -5068,6 +5068,10 @@ Interpreter.prototype['stepWithStatement'] = function(stack, state, node) {
     state.doneObject_ = true;
     return new Interpreter.State(node.object, state.scope);
   }
+  if (state.value === null || state.value === undefined) {
+    this.throwException(this.TYPE_ERROR,
+        'Cannot convert undefined or null to object');
+  }
   stack.pop();
   var scope = this.createSpecialScope(state.scope, state.value);
   return new Interpreter.State(node.body, scope);
