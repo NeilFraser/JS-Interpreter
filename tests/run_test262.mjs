@@ -8,7 +8,6 @@ import {parseArgs} from 'node:util';
 import {Worker} from 'node:worker_threads';
 import {
   BASE_HARNESS_FILES,
-  DEFAULT_MAX_STEPS,
   buildBaseline,
   compareWithBaseline,
   getTestModes,
@@ -32,7 +31,6 @@ Options:
   --mode <mode>            Strictness mode: both, non-strict, strict (default: both)
   --compiled               Test compiled acorn_interpreter.js instead of source files
   --jobs <n>               Number of worker threads (default: CPU count; 1 = in-process)
-  --max-steps <n>          Max interpreter steps per test (default: ${DEFAULT_MAX_STEPS})
   --timeout-ms <n>         Wall-clock timeout per test/stall recovery in ms (default: 15000)
   --include-intl           Include intl402 tests (excluded by default)
   --baseline <path>        Path to baseline JSON file (default: tests/baseline.json)
@@ -110,7 +108,6 @@ async function runInProcess(tasks, opts) {
       mode: task.mode,
       baseHarness: opts.baseHarness,
       extraHarnesses: opts.extraHarnesses,
-      maxSteps: opts.maxSteps,
     }));
     done++;
     if (process.stderr.isTTY && (done % 250 === 0 || done === tasks.length)) {
@@ -145,7 +142,6 @@ function runInWorkers(tasks, opts) {
         compiled: opts.compiled,
         baseHarness: opts.baseHarness,
         extraHarnesses: opts.extraHarnesses,
-        maxSteps: opts.maxSteps,
       },
     });
     return {worker, current: null, timer: null, currentIndex: 0};
@@ -233,7 +229,6 @@ function runInWorkers(tasks, opts) {
           status: 'timeout',
           code: 'timeout:wall',
           error: `Exceeded ${timeoutMs}ms wall-clock timeout`,
-          steps: 0,
         }])) {
           return;
         }
@@ -284,19 +279,18 @@ function printDeltaList(title, items, limit, showError) {
 async function main() {
   const {values} = parseArgs({
     options: {
-      filter: {type: 'string', multiple: true, default: []},
-      mode: {type: 'string', default: 'both'},
-      compiled: {type: 'boolean', default: false},
-      jobs: {type: 'string'},
-      'max-steps': {type: 'string'},
+      'filter': {type: 'string', multiple: true, default: []},
+      'mode': {type: 'string', default: 'both'},
+      'compiled': {type: 'boolean', default: false},
+      'jobs': {type: 'string'},
       'timeout-ms': {type: 'string'},
       'include-intl': {type: 'boolean', default: false},
-      baseline: {type: 'string', default: defaultBaselinePath},
+      'baseline': {type: 'string', default: defaultBaselinePath},
       'update-baseline': {type: 'boolean', default: false},
       'no-baseline': {type: 'boolean', default: false},
-      verbose: {type: 'boolean', default: false},
+      'verbose': {type: 'boolean', default: false},
       'show-all': {type: 'boolean', default: false},
-      help: {type: 'boolean', default: false},
+      'help': {type: 'boolean', default: false},
     },
     strict: true,
   });
@@ -322,12 +316,6 @@ async function main() {
   const jobs = values.jobs ? Number(values.jobs) : Math.max(1, os.cpus().length);
   if (!Number.isInteger(jobs) || jobs < 1) {
     console.error(`Invalid --jobs "${values.jobs}".`);
-    process.exit(1);
-  }
-
-  const maxSteps = values['max-steps'] ? Number(values['max-steps']) : DEFAULT_MAX_STEPS;
-  if (!Number.isInteger(maxSteps) || maxSteps < 1) {
-    console.error(`Invalid --max-steps "${values['max-steps']}".`);
     process.exit(1);
   }
 
@@ -364,24 +352,23 @@ async function main() {
   const startTime = Date.now();
 
   console.log(
-    `Running ${tasks.length} Test262 ES5 test executions ` +
-    `(${selectedFiles.length} files, mode=${values.mode}, ` +
-    `target=${values.compiled ? 'acorn_interpreter.js' : 'interpreter.js'}, ` +
-    `jobs=${jobs})...`
+      `Running ${tasks.length} Test262 ES5 test executions ` +
+      `(${selectedFiles.length} files, mode=${values.mode}, ` +
+      `target=${values.compiled ? 'acorn_interpreter.js' : 'interpreter.js'}, ` +
+      `jobs=${jobs})...`
   );
 
   const runnerOpts = {
     compiled: values.compiled,
     baseHarness,
     extraHarnesses,
-    maxSteps,
     timeoutMs,
     jobs,
   };
 
   const results = jobs === 1 || tasks.length <= 25
-    ? await runInProcess(tasks, runnerOpts)
-    : await runInWorkers(tasks, runnerOpts);
+      ? await runInProcess(tasks, runnerOpts)
+      : await runInWorkers(tasks, runnerOpts);
 
   results.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -399,15 +386,15 @@ async function main() {
   for (const s of summarizeBySection(results)) {
     const pct = s.total ? ((s.passed / s.total) * 100).toFixed(1) : '0.0';
     console.log(
-      `  ${s.section.padEnd(14)} ${String(s.passed).padStart(5)}/${String(s.total).padEnd(5)} ` +
-      `(${pct.padStart(5)}%)  fail=${s.failed}  timeout=${s.timedOut}`
+        `  ${s.section.padEnd(14)} ${String(s.passed).padStart(5)}/${String(s.total).padEnd(5)} ` +
+        `(${pct.padStart(5)}%)  fail=${s.failed}  timeout=${s.timedOut}`
     );
   }
 
   const pctTotal = results.length ? ((passed / results.length) * 100).toFixed(1) : '0.0';
   console.log(
-    `\nTotal: ${passed}/${results.length} passed (${pctTotal}%), ` +
-    `${failed} failed, ${timedOut} timed out  [${elapsedSec}s]`
+      `\nTotal: ${passed}/${results.length} passed (${pctTotal}%), ` +
+      `${failed} failed, ${timedOut} timed out  [${elapsedSec}s]`
   );
 
   if (values['show-all']) {
@@ -440,8 +427,8 @@ async function main() {
 
   if (baseline.commit && commit && baseline.commit !== commit) {
     console.log(
-      `\nNote: baseline commit (${baseline.commit.slice(0, 12)}) differs from ` +
-      `current test262 commit (${commit.slice(0, 12)}).`
+        `\nNote: baseline commit (${baseline.commit.slice(0, 12)}) differs from ` +
+        `current test262 commit (${commit.slice(0, 12)}).`
     );
   }
   if (baseline.mode && baseline.mode !== values.mode && values.filter.length === 0) {
@@ -451,12 +438,8 @@ async function main() {
   const diff = compareWithBaseline(results, baseline, {isFullRun});
   const limit = values.verbose ? Infinity : 50;
 
-  if (
-    diff.regressions.length === 0 &&
-    diff.fixes.length === 0 &&
-    diff.changes.length === 0 &&
-    diff.removed.length === 0
-  ) {
+  if (diff.regressions.length === 0 && diff.fixes.length === 0 &&
+      diff.changes.length === 0 && diff.removed.length === 0) {
     console.log('\nBaseline comparison: no changes.');
     process.exit(0);
   }

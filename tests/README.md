@@ -55,8 +55,8 @@ node tests/run_test262.mjs --filter ch14/14.1 --show-all
 # Run in-process (single thread) for debugging
 node tests/run_test262.mjs --filter ch14/14.1 --jobs 1
 
-# Adjust step limit / wall-clock timeout
-node tests/run_test262.mjs --max-steps 2000000 --timeout-ms 15000
+# Adjust wall-clock timeout
+node tests/run_test262.mjs --timeout-ms 15000
 
 # Refresh the baseline after intentional changes
 node tests/run_test262.mjs --update-baseline

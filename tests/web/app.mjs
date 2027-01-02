@@ -13,7 +13,6 @@ const els = {
   modeSelect: document.getElementById('mode-select'),
   targetSelect: document.getElementById('target-select'),
   workersInput: document.getElementById('workers-input'),
-  maxStepsInput: document.getElementById('max-steps-input'),
   timeoutInput: document.getElementById('timeout-input'),
   includeIntl: document.getElementById('include-intl-checkbox'),
   runBtn: document.getElementById('run-btn'),
@@ -233,7 +232,6 @@ function getFilteredTabItems() {
         code: 'removed',
         expected: item.expected,
         error: `Removed from suite (was ${item.expected})`,
-        steps: 0,
       }));
       break;
     case 'timeouts':
@@ -312,7 +310,6 @@ async function openInspector(item) {
   const delta = item.status === 'removed' ? null : classifyDelta(item);
   const parts = [`Status: ${item.code}`];
   if (delta) parts.push(`Baseline: ${delta.expected} (${delta.kind})`);
-  if (item.steps) parts.push(`Steps: ${formatNum(item.steps)}`);
   if (item.error) parts.push(`Error: ${item.error}`);
   els.inspectorStatus.textContent = parts.join('\n');
   els.inspectorSource.textContent = 'Loading source…';
@@ -441,7 +438,6 @@ async function handleSlotTimeout(run, slot) {
       status: 'timeout',
       code: 'timeout:wall',
       error: `Exceeded ${run.timeoutMs / 1000}s wall-clock timeout`,
-      steps: 0,
     };
     results.push(r);
     resultsByKey.set(r.key, r);
@@ -489,7 +485,6 @@ async function dispatchNext(run, slot) {
       batchId: batch.batchId,
       target: run.target,
       modeOption: run.modeOption,
-      maxSteps: run.maxSteps,
       items: batch.items,
     });
   } catch (err) {
@@ -543,7 +538,6 @@ async function startRun() {
     const target = els.targetSelect.value;
     const includeIntl = els.includeIntl.checked;
     const workerCount = Math.max(1, Math.min(32, Number(els.workersInput.value) || 4));
-    const maxSteps = Math.max(1000, Number(els.maxStepsInput.value) || 2_000_000);
     const timeoutMs = Math.max(1, Number(els.timeoutInput.value) || 10) * 1000;
 
     const [harnesses, listRes] = await Promise.all([
@@ -598,7 +592,6 @@ async function startRun() {
       cancelled: false,
       target,
       modeOption,
-      maxSteps,
       timeoutMs,
       harnesses,
       queue,
@@ -638,7 +631,6 @@ async function rerunSelectedTest() {
     const sources = await fetchBatchSources([selectedItem.id]);
     const worker = new Worker('/web/worker.mjs', {type: 'module'});
     const target = els.targetSelect.value;
-    const maxSteps = Math.max(1000, Number(els.maxStepsInput.value) || 2_000_000);
     const timeoutMs = Math.max(1, Number(els.timeoutInput.value) || 10) * 1000;
 
     const updated = await new Promise((resolve, reject) => {
@@ -651,7 +643,6 @@ async function rerunSelectedTest() {
           status: 'timeout',
           code: 'timeout:wall',
           error: `Exceeded ${timeoutMs / 1000}s wall-clock timeout`,
-          steps: 0,
         });
       }, timeoutMs);
       worker.addEventListener('message', (ev) => {
@@ -661,7 +652,6 @@ async function rerunSelectedTest() {
             type: 'batch',
             batchId: 0,
             target,
-            maxSteps,
             items: [{id: selectedItem.id, mode: selectedItem.mode, source: sources[selectedItem.id] || ''}],
           });
         } else if (msg.type === 'batchDone') {

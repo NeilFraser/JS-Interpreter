@@ -9,9 +9,6 @@
 /** Base harness files loaded before every test (per Test262 es5-tests). */
 export const BASE_HARNESS_FILES = ['cth.js', 'sta.js', 'ed.js'];
 
-/** Default maximum interpreter steps per test before aborting as timeout. */
-export const DEFAULT_MAX_STEPS = 2_000_000;
-
 const TEST_RECORD_PATTERN =
     /^((?:(?:\s*\/\/.*)?\r?\n)*)(?:\/\*\*?((?:\s|\S)*?)\*\/\s*\r?\n)?((?:\s|\S)*)$/;
 const STARS_PATTERN = /\s*\r?\n\s*\*\s?/g;
@@ -187,23 +184,19 @@ function matchesNegativePattern(err, pattern) {
 }
 
 /**
- * Execute an interpreter until it completes or hits `maxSteps`, yielding to
+ * Execute an interpreter until it completes, yielding to
  * the event loop whenever it is paused on an async call (such as a browser
  * RegExp Web Worker when REGEXP_MODE === 2).
  * @param {!Object} interpreter
  * @param {!Object} Status
- * @param {number} steps
- * @param {number} maxSteps
  * @returns {!Promise<number>}
  */
-async function runToLimit(interpreter, Status, steps, maxSteps) {
-  while (steps < maxSteps && interpreter.step()) {
-    steps++;
+async function runToLimit(interpreter, Status) {
+  while (interpreter.step()) {
     if (interpreter.getStatus() === Status.ASYNC) {
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
   }
-  return steps;
 }
 
 /**
@@ -216,7 +209,6 @@ async function runToLimit(interpreter, Status, steps, maxSteps) {
  *   mode: 'non-strict'|'strict',
  *   baseHarness: !Array<{name: string, source: string}>,
  *   extraHarnesses?: !Object<string, string>,
- *   maxSteps?: number,
  * }} opts
  * @returns {!Promise<{
  *   key: string,
@@ -225,7 +217,6 @@ async function runToLimit(interpreter, Status, steps, maxSteps) {
  *   status: 'pass'|'fail'|'timeout',
  *   code: string,
  *   error: string,
- *   steps: number,
  * }>}
  */
 export async function runSingleTest(opts) {
@@ -236,7 +227,6 @@ export async function runSingleTest(opts) {
     mode,
     baseHarness,
     extraHarnesses = {},
-    maxSteps = DEFAULT_MAX_STEPS,
   } = opts;
 
   const key = makeResultKey(testId, mode);
@@ -267,7 +257,6 @@ export async function runSingleTest(opts) {
         status: 'fail',
         code: 'fail:harness',
         error: `Missing $INCLUDE file: ${incName}`,
-        steps: 0,
       };
     }
     const incSrc = extraHarnesses[incName];
@@ -278,21 +267,9 @@ export async function runSingleTest(opts) {
   const harnessCode = parts.join('\n;\n');
 
   let interpreter;
-  let steps = 0;
   try {
     interpreter = new InterpreterClass(harnessCode);
-    steps = await runToLimit(interpreter, InterpreterClass.Status, steps, maxSteps);
-    if (steps >= maxSteps) {
-      return {
-        key,
-        id: testId,
-        mode,
-        status: 'timeout',
-        code: 'timeout:harness',
-        error: `Harness exceeded ${maxSteps} steps`,
-        steps,
-      };
-    }
+    await runToLimit(interpreter, InterpreterClass.Status);
   } catch (err) {
     return {
       key,
@@ -301,7 +278,6 @@ export async function runSingleTest(opts) {
       status: 'fail',
       code: 'fail:harness',
       error: `Harness error: ${formatError(err)}`,
-      steps,
     };
   }
 
@@ -320,18 +296,7 @@ export async function runSingleTest(opts) {
 
   if (!thrown) {
     try {
-      steps = await runToLimit(interpreter, InterpreterClass.Status, steps, maxSteps);
-      if (steps >= maxSteps) {
-        return {
-          key,
-          id: testId,
-          mode,
-          status: 'timeout',
-          code: 'timeout',
-          error: `Exceeded ${maxSteps} steps`,
-          steps,
-        };
-      }
+      await runToLimit(interpreter, InterpreterClass.Status);
     } catch (err) {
       thrown = true;
       thrownValue = err;
@@ -348,7 +313,6 @@ export async function runSingleTest(opts) {
         status: 'fail',
         code: 'fail:negative-no-throw',
         error: `Expected error${negativePattern ? ` matching /${negativePattern}/` : ''}, but test completed normally`,
-        steps,
       };
     }
     if (!matchesNegativePattern(thrownValue, negativePattern)) {
@@ -359,10 +323,9 @@ export async function runSingleTest(opts) {
         status: 'fail',
         code: 'fail:negative-mismatch',
         error: `Expected /${negativePattern}/, got: ${formatError(thrownValue)}`,
-        steps,
       };
     }
-    return {key, id: testId, mode, status: 'pass', code: 'pass', error: '', steps};
+    return {key, id: testId, mode, status: 'pass', code: 'pass', error: ''};
   }
 
   if (thrown) {
@@ -373,11 +336,10 @@ export async function runSingleTest(opts) {
       status: 'fail',
       code: `fail:${phase}`,
       error: formatError(thrownValue),
-      steps,
     };
   }
 
-  return {key, id: testId, mode, status: 'pass', code: 'pass', error: '', steps};
+  return {key, id: testId, mode, status: 'pass', code: 'pass', error: ''};
 }
 
 /**

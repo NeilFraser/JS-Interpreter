@@ -63,7 +63,6 @@ self.addEventListener('message', async (event) => {
             mode: item.mode,
             baseHarness,
             extraHarnesses,
-            maxSteps: msg.maxSteps,
           }));
         } else {
           const record = parseTestRecord(item.source, item.id);
@@ -77,7 +76,6 @@ self.addEventListener('message', async (event) => {
               mode,
               baseHarness,
               extraHarnesses,
-              maxSteps: msg.maxSteps,
             }));
           }
         }

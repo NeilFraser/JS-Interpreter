@@ -11,7 +11,6 @@ const {
   compiled,
   baseHarness,
   extraHarnesses,
-  maxSteps,
 } = workerData;
 
 if (compiled) {
@@ -40,7 +39,6 @@ parentPort.on('message', async (msg) => {
       mode: task.mode,
       baseHarness,
       extraHarnesses,
-      maxSteps,
     }));
   }
   parentPort.postMessage({batchId: msg.batchId, results: out});
