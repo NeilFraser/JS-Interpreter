@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JS-Interpreter — Test262 ES5 Runner</title>
+  <link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="/logo.png" alt="JS-Interpreter logo" class="logo">
+        <div>
+          <h1>JS-Interpreter Test262 ES5 Runner</h1>
+          <p id="suite-meta" class="muted">Loading suite info…</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="download-baseline-btn" type="button" disabled>Download baseline.json</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel controls">
+      <div class="control-row">
+        <label class="field field-grow">
+          <span>Filter (comma-separated substrings)</span>
+          <input id="filter-input" type="text" placeholder="e.g. ch14/14.1, ch15/15.9 (blank = full suite)">
+        </label>
+        <label class="field">
+          <span>Mode</span>
+          <select id="mode-select">
+            <option value="both" selected>both (non-strict + strict)</option>
+            <option value="non-strict">non-strict only</option>
+            <option value="strict">strict only</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Target</span>
+          <select id="target-select">
+            <option value="source" selected>interpreter.js</option>
+            <option value="compiled">acorn_interpreter.js</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="control-row">
+        <label class="field field-sm">
+          <span>Workers</span>
+          <input id="workers-input" type="number" min="1" max="32" value="4">
+        </label>
+        <label class="field field-sm">
+          <span>Max steps</span>
+          <input id="max-steps-input" type="number" min="1000" step="100000" value="2000000">
+        </label>
+        <label class="field field-sm">
+          <span>Timeout (s)</span>
+          <input id="timeout-input" type="number" min="1" step="1" value="10">
+        </label>
+        <label class="checkbox">
+          <input id="include-intl-checkbox" type="checkbox">
+          <span>Include intl402</span>
+        </label>
+        <div class="run-buttons">
+          <button id="run-btn" type="button" class="primary">Run tests</button>
+          <button id="stop-btn" type="button" disabled>Stop</button>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-track">
+          <div id="progress-bar" class="progress-bar"></div>
+        </div>
+        <div id="progress-text" class="progress-text muted">Idle</div>
+      </div>
+    </section>
+
+    <section class="kpis" aria-label="Summary metrics">
+      <div class="kpi">
+        <div class="kpi-label">Passed</div>
+        <div id="kpi-passed" class="kpi-value pass">—</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Failed</div>
+        <div id="kpi-failed" class="kpi-value fail">—</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Timed out</div>
+        <div id="kpi-timeout" class="kpi-value timeout">—</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Regressions</div>
+        <div id="kpi-regressions" class="kpi-value regression">—</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Fixes</div>
+        <div id="kpi-fixes" class="kpi-value fix">—</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Changes</div>
+        <div id="kpi-changes" class="kpi-value change">—</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Elapsed</div>
+        <div id="kpi-elapsed" class="kpi-value">—</div>
+      </div>
+    </section>
+
+    <p id="baseline-note" class="notice" hidden></p>
+
+    <div class="grid-two">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Sections</h2>
+          <span id="section-count" class="muted"></span>
+        </div>
+        <div class="table-scroll">
+          <table class="sections-table">
+            <thead>
+              <tr>
+                <th>Section</th>
+                <th class="num">Pass</th>
+                <th class="num">Fail</th>
+                <th class="num">T/O</th>
+                <th class="bar-col">Rate</th>
+              </tr>
+            </thead>
+            <tbody id="sections-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Results</h2>
+          <input id="result-search" type="search" placeholder="Search results…" class="search-input">
+        </div>
+        <div class="tabs" id="result-tabs">
+          <button type="button" data-tab="non-passing" class="tab active">Non-passing <span class="badge" id="badge-non-passing">0</span></button>
+          <button type="button" data-tab="regressions" class="tab">Regressions <span class="badge" id="badge-regressions">0</span></button>
+          <button type="button" data-tab="fixes" class="tab">Fixes <span class="badge" id="badge-fixes">0</span></button>
+          <button type="button" data-tab="changes" class="tab">Changes <span class="badge" id="badge-changes">0</span></button>
+          <button type="button" data-tab="removed" class="tab">Removed <span class="badge" id="badge-removed">0</span></button>
+          <button type="button" data-tab="timeouts" class="tab">Timeouts <span class="badge" id="badge-timeouts">0</span></button>
+          <button type="button" data-tab="passing" class="tab">Passing <span class="badge" id="badge-passing">0</span></button>
+        </div>
+        <div id="active-section-pill" class="pill-bar" hidden>
+          <span>Section: <strong id="active-section-name"></strong></span>
+          <button type="button" id="clear-section-btn" class="link-btn">Clear</button>
+        </div>
+        <div id="results-list" class="results-list">
+          <div class="empty muted">Click <strong>Run tests</strong> to begin.</div>
+        </div>
+        <div id="results-footer" class="results-footer" hidden>
+          <button id="show-more-btn" type="button">Show more</button>
+          <span id="results-showing" class="muted"></span>
+        </div>
+      </section>
+    </div>
+
+    <section id="inspector" class="panel" hidden>
+      <div class="panel-header">
+        <div>
+          <h2 id="inspector-title">Test Inspector</h2>
+          <p id="inspector-meta" class="muted"></p>
+        </div>
+        <div class="inspector-actions">
+          <button id="rerun-one-btn" type="button">Re-run test</button>
+          <button id="close-inspector-btn" type="button">Close</button>
+        </div>
+      </div>
+      <div id="inspector-status" class="inspector-status"></div>
+      <pre id="inspector-source" class="code-view">Loading source…</pre>
+    </section>
+  </main>
+
+  <script type="module" src="/web/app.mjs"></script>
+</body>
+</html>

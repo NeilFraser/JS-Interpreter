@@ -18,7 +18,7 @@ fi
 # Make a copy of the interpreter so that polyfill sources can be complied.
 cp interpreter.js interpreter.tmp.js
 # This step is optional, but reduces the output by 5 KB.
-python polyfill_compile.py interpreter.tmp.js
+python3 polyfill_compile.py interpreter.tmp.js
 
 echo "Compiling Acorn + JS-Interpreter..."
 java -jar ./compiler.jar \

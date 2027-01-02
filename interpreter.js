@@ -548,6 +548,13 @@ Interpreter.prototype.initGlobal = function(globalObject) {
   this.initDate(globalObject);
   this.initRegExp(globalObject);
   this.initError(globalObject);
+  var builtins = [this.ARRAY, this.STRING, this.BOOLEAN, this.NUMBER,
+      this.DATE, this.REGEXP, this.ERROR];
+  for (var i = 0; i < builtins.length; i++) {
+    this.setProperty(builtins[i], 'prototype',
+        builtins[i].properties['prototype'],
+        Interpreter.NONCONFIGURABLE_READONLY_NONENUMERABLE_DESCRIPTOR);
+  }
   this.initMath(globalObject);
   this.initJSON(globalObject);
 
@@ -709,7 +716,7 @@ Interpreter.prototype.initFunction = function(globalObject) {
   this.FUNCTION_PROTO.nativeFunc.id = this.functionCounter_++;
   this.FUNCTION_PROTO.illegalConstructor = true;
   this.setProperty(this.FUNCTION_PROTO, 'length', 0,
-      Interpreter.READONLY_NONENUMERABLE_DESCRIPTOR);
+      Interpreter.NONCONFIGURABLE_READONLY_NONENUMERABLE_DESCRIPTOR);
   this.FUNCTION_PROTO.class = 'Function';
 
   wrapper = function apply_(func, thisArg, args) {
@@ -803,6 +810,10 @@ Interpreter.prototype.initFunction = function(globalObject) {
   // Function has no parent to inherit from, so it needs its own mandatory
   // toString and valueOf functions.
   wrapper = function toString() {
+    if (!(this instanceof Interpreter.Object) || this.class !== 'Function') {
+      thisInterpreter.throwException(thisInterpreter.TYPE_ERROR,
+          'Function.prototype.toString is not generic');
+    }
     return 'function() { ... }';
   };
   this.setNativeFunctionPrototype(this.FUNCTION, 'toString', wrapper);
@@ -1952,6 +1963,28 @@ Interpreter.prototype.initBoolean = function(globalObject) {
   this.setProperty(globalObject, 'Boolean', this.BOOLEAN,
       Interpreter.NONENUMERABLE_DESCRIPTOR);
   this.BOOLEAN.properties['prototype'].data = false;
+
+  // Instance methods on Boolean.
+  var unwrapBoolean = function(value, name) {
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    if (value instanceof Interpreter.Object && typeof value.data === 'boolean') {
+      return value.data;
+    }
+    thisInterpreter.throwException(thisInterpreter.TYPE_ERROR,
+        name + ' not called on a Boolean');
+  };
+
+  wrapper = function toString() {
+    return unwrapBoolean(this, 'toString') ? 'true' : 'false';
+  };
+  this.setNativeFunctionPrototype(this.BOOLEAN, 'toString', wrapper);
+
+  wrapper = function valueOf() {
+    return unwrapBoolean(this, 'valueOf');
+  };
+  this.setNativeFunctionPrototype(this.BOOLEAN, 'valueOf', wrapper);
 };
 
 /**
@@ -2287,6 +2320,7 @@ Interpreter.prototype.initError = function(globalObject) {
   }, true);
   this.setProperty(globalObject, 'Error', this.ERROR,
       Interpreter.NONENUMERABLE_DESCRIPTOR);
+  this.ERROR.properties['prototype'].class = 'Error';
   this.setProperty(this.ERROR.properties['prototype'], 'message', '',
       Interpreter.NONENUMERABLE_DESCRIPTOR);
   this.setProperty(this.ERROR.properties['prototype'], 'name', 'Error',
@@ -2321,7 +2355,7 @@ Interpreter.prototype.initError = function(globalObject) {
     } finally {
       cycles.pop();
     }
-    return message ? name + ': ' + message : String(name);
+    return !name ? message : (message ? name + ': ' + message : String(name));
   };
   this.setNativeFunctionPrototype(this.ERROR, 'toString', wrapper);
 
@@ -2374,7 +2408,7 @@ Interpreter.prototype.initMath = function(globalObject) {
                     'SQRT1_2', 'SQRT2'];
   for (var i = 0; i < mathConsts.length; i++) {
     this.setProperty(myMath, mathConsts[i], Math[mathConsts[i]],
-        Interpreter.READONLY_NONENUMERABLE_DESCRIPTOR);
+        Interpreter.NONCONFIGURABLE_READONLY_NONENUMERABLE_DESCRIPTOR);
   }
   var numFunctions = ['abs', 'acos', 'asin', 'atan', 'atan2', 'ceil', 'cos',
                       'exp', 'floor', 'log', 'max', 'min', 'pow', 'random',
@@ -2409,7 +2443,8 @@ Interpreter.prototype.initJSON = function(globalObject) {
     }
     return thisInterpreter.nativeToPseudo(nativeObj);
   };
-  this.setProperty(myJSON, 'parse', this.createNativeFunction(wrapper, false));
+  this.setProperty(myJSON, 'parse', this.createNativeFunction(wrapper, false),
+      Interpreter.NONENUMERABLE_DESCRIPTOR);
 
   wrapper = function stringify(value, replacer, space) {
     if (replacer && replacer.class === 'Function') {
@@ -2424,8 +2459,10 @@ Interpreter.prototype.initJSON = function(globalObject) {
     } else {
       replacer = null;
     }
-    // Spec says we should also support boxed primitives here.
-    if (typeof space !== 'string' && typeof space !== 'number') {
+    if (space instanceof Interpreter.Object &&
+        (typeof space.data === 'string' || typeof space.data === 'number')) {
+      space = space.data;
+    } else if (typeof space !== 'string' && typeof space !== 'number') {
       space = undefined;
     }
 
@@ -2441,7 +2478,8 @@ Interpreter.prototype.initJSON = function(globalObject) {
     return str;
   };
   this.setProperty(myJSON, 'stringify',
-      this.createNativeFunction(wrapper, false));
+      this.createNativeFunction(wrapper, false),
+      Interpreter.NONENUMERABLE_DESCRIPTOR);
 };
 
 /**
@@ -2736,6 +2774,8 @@ Interpreter.prototype.createFunction = function(node, scope, opt_name) {
 Interpreter.prototype.createNativeFunction = function(nativeFunc,
                                                       isConstructor) {
   var func = this.createFunctionBase_(nativeFunc.length, isConstructor);
+  this.setProperty(func, 'length', nativeFunc.length,
+      Interpreter.NONCONFIGURABLE_READONLY_NONENUMERABLE_DESCRIPTOR);
   func.nativeFunc = nativeFunc;
   nativeFunc.id = this.functionCounter_++;
   this.setProperty(func, 'name', nativeFunc.name,
@@ -2749,7 +2789,9 @@ Interpreter.prototype.createNativeFunction = function(nativeFunc,
  * @returns {!Interpreter.Object} New function.
  */
 Interpreter.prototype.createAsyncFunction = function(asyncFunc) {
-  var func = this.createFunctionBase_(asyncFunc.length, true);
+  var func = this.createFunctionBase_(asyncFunc.length, false);
+  this.setProperty(func, 'length', asyncFunc.length,
+      Interpreter.NONCONFIGURABLE_READONLY_NONENUMERABLE_DESCRIPTOR);
   func.asyncFunc = asyncFunc;
   asyncFunc.id = this.functionCounter_++;
   this.setProperty(func, 'name', asyncFunc.name,
@@ -3238,11 +3280,17 @@ Interpreter.prototype.createScope = function(node, parentScope) {
   if (parentScope && parentScope.strict) {
     strict = true;
   } else {
-    var firstNode = node.body && node.body[0];
-    if (firstNode && firstNode.expression &&
-        firstNode.expression.type === 'Literal' &&
-        firstNode.expression.value === 'use strict') {
-      strict = true;
+    for (var i = 0, stmt; node.body && (stmt = node.body[i]); i++) {
+      if (stmt.type !== 'ExpressionStatement' ||
+          stmt.expression.type !== 'Literal' ||
+          typeof stmt.expression.value !== 'string') {
+        break;
+      }
+      if (stmt.expression.raw === "'use strict'" ||
+          stmt.expression.raw === '"use strict"') {
+        strict = true;
+        break;
+      }
     }
   }
   var object = this.createObjectProto(null);
@@ -3926,12 +3974,17 @@ Interpreter.Object.prototype.toString = function() {
     // Called from outside an interpreter.
     return '[object Interpreter.Object]';
   }
-  Interpreter.currentInterpreter_.runFunction(this, 'toString');
-  var value = Interpreter.currentInterpreter_.value;
+  var interpreter = Interpreter.currentInterpreter_;
+  interpreter.runFunction(this, 'toString');
+  var value = interpreter.value;
   if (value instanceof Interpreter.Object) {
-    Interpreter.currentInterpreter_.throwException(
-        Interpreter.currentInterpreter_.TYPE_ERROR,
-        'toString may not return an object');
+    // ES5 8.12.8: Fall back to valueOf if toString returns an object.
+    interpreter.runFunction(this, 'valueOf');
+    value = interpreter.value;
+    if (value instanceof Interpreter.Object) {
+      interpreter.throwException(interpreter.TYPE_ERROR,
+          'Cannot convert object to primitive value');
+    }
   }
   return String(value);
 };
@@ -4050,7 +4103,16 @@ Interpreter.prototype['stepAssignmentExpression'] =
   var rightValue = state.value;
   switch (node.operator) {
     case '=':    value =    rightValue; break;
-    case '+=':   value +=   rightValue; break;
+    case '+=':
+      if (value instanceof Interpreter.Object && value.data instanceof Date) {
+        value = value.toString();
+      }
+      if (rightValue instanceof Interpreter.Object &&
+          rightValue.data instanceof Date) {
+        rightValue = rightValue.toString();
+      }
+      value += rightValue;
+      break;
     case '-=':   value -=   rightValue; break;
     case '*=':   value *=   rightValue; break;
     case '/=':   value /=   rightValue; break;
@@ -4098,7 +4160,17 @@ Interpreter.prototype['stepBinaryExpression'] = function(stack, state, node) {
     case '>=':  value = leftValue >=  rightValue; break;
     case '<':   value = leftValue <   rightValue; break;
     case '<=':  value = leftValue <=  rightValue; break;
-    case '+':   value = leftValue +   rightValue; break;
+    case '+':
+      if (leftValue instanceof Interpreter.Object &&
+          leftValue.data instanceof Date) {
+        leftValue = leftValue.toString();
+      }
+      if (rightValue instanceof Interpreter.Object &&
+          rightValue.data instanceof Date) {
+        rightValue = rightValue.toString();
+      }
+      value = leftValue + rightValue;
+      break;
     case '-':   value = leftValue -   rightValue; break;
     case '*':   value = leftValue *   rightValue; break;
     case '/':   value = leftValue /   rightValue; break;
@@ -5019,6 +5091,10 @@ Interpreter.prototype['stepWithStatement'] = function(stack, state, node) {
   if (!state.doneObject_) {
     state.doneObject_ = true;
     return new Interpreter.State(node.object, state.scope);
+  }
+  if (state.value === null || state.value === undefined) {
+    this.throwException(this.TYPE_ERROR,
+        'Cannot convert undefined or null to object');
   }
   stack.pop();
   var scope = this.createSpecialScope(state.scope, state.value);
