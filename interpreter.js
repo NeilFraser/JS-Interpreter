@@ -3962,12 +3962,17 @@ Interpreter.Object.prototype.toString = function() {
     // Called from outside an interpreter.
     return '[object Interpreter.Object]';
   }
-  Interpreter.currentInterpreter_.runFunction(this, 'toString');
-  var value = Interpreter.currentInterpreter_.value;
+  var interpreter = Interpreter.currentInterpreter_;
+  interpreter.runFunction(this, 'toString');
+  var value = interpreter.value;
   if (value instanceof Interpreter.Object) {
-    Interpreter.currentInterpreter_.throwException(
-        Interpreter.currentInterpreter_.TYPE_ERROR,
-        'toString may not return an object');
+    // ES5 8.12.8: Fall back to valueOf if toString returns an object.
+    interpreter.runFunction(this, 'valueOf');
+    value = interpreter.value;
+    if (value instanceof Interpreter.Object) {
+      interpreter.throwException(interpreter.TYPE_ERROR,
+          'Cannot convert object to primitive value');
+    }
   }
   return String(value);
 };
