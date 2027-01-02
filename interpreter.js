@@ -2785,7 +2785,7 @@ Interpreter.prototype.createNativeFunction = function(nativeFunc,
  * @returns {!Interpreter.Object} New function.
  */
 Interpreter.prototype.createAsyncFunction = function(asyncFunc) {
-  var func = this.createFunctionBase_(asyncFunc.length, true);
+  var func = this.createFunctionBase_(asyncFunc.length, false);
   this.setProperty(func, 'length', asyncFunc.length,
       Interpreter.NONCONFIGURABLE_READONLY_NONENUMERABLE_DESCRIPTOR);
   func.asyncFunc = asyncFunc;
