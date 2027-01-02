@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>JS-Interpreter Web Worker Demo</title>
+  <link href="style.css" rel="stylesheet" type="text/css">
+  <script>
+    var myWorker;
+
+    function parseButton() {
+      var code = document.getElementById('code').value;
+      myWorker = new Worker('./worker.js');
+      myWorker.onmessage = onmessage;
+      myWorker.postMessage({'type': 'init', code: code});
+    }
+
+    function stepButton() {
+      disable('disabled');
+      myWorker.postMessage({'type': 'step'});
+    }
+
+    function runButton() {
+      disable('disabled');
+      myWorker.postMessage({'type': 'run'});
+    }
+
+    function onmessage(e) {
+      const message = e.data;
+      if (message['type'] === 'alert') {
+        alert(message['value']);
+      } else if (message['type'] === 'initalized') {
+        disable('');
+      } else if (message['type'] === 'stepped') {
+        disable('');
+      } else if (message['type'] === 'selection') {
+        createSelection(message['start'], message['end']);
+      } else if (message['type'] === 'done') {
+        disable('disabled');
+      }
+      console.log(message);
+    };
+
+    function disable(disabled) {
+      document.getElementById('stepButton').disabled = disabled;
+      document.getElementById('runButton').disabled = disabled;
+    }
+
+    function createSelection(start, end) {
+      var field = document.getElementById('code');
+      if (field.createTextRange) {
+        var selRange = field.createTextRange();
+        selRange.collapse(true);
+        selRange.moveStart('character', start);
+        selRange.moveEnd('character', end);
+        selRange.select();
+      } else if (field.setSelectionRange) {
+        field.setSelectionRange(start, end);
+      } else if (field.selectionStart) {
+        field.selectionStart = start;
+        field.selectionEnd = end;
+      }
+      field.focus();
+    }
+
+    if (location.protocol === 'file:' &&
+        navigator.userAgent.indexOf('Firefox') === -1) {
+      alert('Warning: This page is loaded with the "file:" protocol.\n' +
+            'Your browser might prevent Web Workers from working here.');
+    }
+  </script>
+</head>
+<body>
+  <h1>JS-Interpreter Web Worker Demo</h1>
+
+  <p>This demo shows how to run JS-Interpreter in a Web Worker.</p>
+
+  <p>Click <em>Parse</em>, then either click <em>Step</em> repeatedly,
+  or click <em>Run</em> once.  Open your browser's console for errors.</p>
+
+  <p><textarea id="code" spellcheck="false">
+var result = [];
+function fibonacci(n, output) {
+  var a = 1, b = 1, sum;
+  for (var i = 0; i &lt; n; i++) {
+    output.push(a);
+    sum = a + b;
+    a = b;
+    b = sum;
+  }
+}
+fibonacci(16, result);
+alert(result.join(', '));
+</textarea><br>
+  <button onclick="parseButton()">Parse</button>
+  <button onclick="stepButton()" id="stepButton" disabled="disabled">Step</button>
+  <button onclick="runButton()" id="runButton" disabled="disabled">Run</button>
+  </p>
+
+  <p>Back to the <a href="../docs.html">JS-Interpreter documentation</a>.</p>
+
+  <script>
+    disable('disabled');
+  </script>
+</body>
+</html>
