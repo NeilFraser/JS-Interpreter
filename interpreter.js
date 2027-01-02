@@ -810,6 +810,10 @@ Interpreter.prototype.initFunction = function(globalObject) {
   // Function has no parent to inherit from, so it needs its own mandatory
   // toString and valueOf functions.
   wrapper = function toString() {
+    if (!(this instanceof Interpreter.Object) || this.class !== 'Function') {
+      thisInterpreter.throwException(thisInterpreter.TYPE_ERROR,
+          'Function.prototype.toString is not generic');
+    }
     return 'function() { ... }';
   };
   this.setNativeFunctionPrototype(this.FUNCTION, 'toString', wrapper);
