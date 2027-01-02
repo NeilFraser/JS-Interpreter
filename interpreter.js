@@ -2439,7 +2439,8 @@ Interpreter.prototype.initJSON = function(globalObject) {
     }
     return thisInterpreter.nativeToPseudo(nativeObj);
   };
-  this.setProperty(myJSON, 'parse', this.createNativeFunction(wrapper, false));
+  this.setProperty(myJSON, 'parse', this.createNativeFunction(wrapper, false),
+      Interpreter.NONENUMERABLE_DESCRIPTOR);
 
   wrapper = function stringify(value, replacer, space) {
     if (replacer && replacer.class === 'Function') {
@@ -2454,8 +2455,10 @@ Interpreter.prototype.initJSON = function(globalObject) {
     } else {
       replacer = null;
     }
-    // Spec says we should also support boxed primitives here.
-    if (typeof space !== 'string' && typeof space !== 'number') {
+    if (space instanceof Interpreter.Object &&
+        (typeof space.data === 'string' || typeof space.data === 'number')) {
+      space = space.data;
+    } else if (typeof space !== 'string' && typeof space !== 'number') {
       space = undefined;
     }
 
@@ -2471,7 +2474,8 @@ Interpreter.prototype.initJSON = function(globalObject) {
     return str;
   };
   this.setProperty(myJSON, 'stringify',
-      this.createNativeFunction(wrapper, false));
+      this.createNativeFunction(wrapper, false),
+      Interpreter.NONENUMERABLE_DESCRIPTOR);
 };
 
 /**
