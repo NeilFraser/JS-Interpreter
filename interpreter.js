@@ -716,7 +716,7 @@ Interpreter.prototype.initFunction = function(globalObject) {
   this.FUNCTION_PROTO.nativeFunc.id = this.functionCounter_++;
   this.FUNCTION_PROTO.illegalConstructor = true;
   this.setProperty(this.FUNCTION_PROTO, 'length', 0,
-      Interpreter.READONLY_NONENUMERABLE_DESCRIPTOR);
+      Interpreter.NONCONFIGURABLE_READONLY_NONENUMERABLE_DESCRIPTOR);
   this.FUNCTION_PROTO.class = 'Function';
 
   wrapper = function apply_(func, thisArg, args) {
@@ -2770,6 +2770,8 @@ Interpreter.prototype.createFunction = function(node, scope, opt_name) {
 Interpreter.prototype.createNativeFunction = function(nativeFunc,
                                                       isConstructor) {
   var func = this.createFunctionBase_(nativeFunc.length, isConstructor);
+  this.setProperty(func, 'length', nativeFunc.length,
+      Interpreter.NONCONFIGURABLE_READONLY_NONENUMERABLE_DESCRIPTOR);
   func.nativeFunc = nativeFunc;
   nativeFunc.id = this.functionCounter_++;
   this.setProperty(func, 'name', nativeFunc.name,
@@ -2784,6 +2786,8 @@ Interpreter.prototype.createNativeFunction = function(nativeFunc,
  */
 Interpreter.prototype.createAsyncFunction = function(asyncFunc) {
   var func = this.createFunctionBase_(asyncFunc.length, true);
+  this.setProperty(func, 'length', asyncFunc.length,
+      Interpreter.NONCONFIGURABLE_READONLY_NONENUMERABLE_DESCRIPTOR);
   func.asyncFunc = asyncFunc;
   asyncFunc.id = this.functionCounter_++;
   this.setProperty(func, 'name', asyncFunc.name,
