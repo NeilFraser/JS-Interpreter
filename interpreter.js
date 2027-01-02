@@ -548,6 +548,13 @@ Interpreter.prototype.initGlobal = function(globalObject) {
   this.initDate(globalObject);
   this.initRegExp(globalObject);
   this.initError(globalObject);
+  var builtins = [this.ARRAY, this.STRING, this.BOOLEAN, this.NUMBER,
+      this.DATE, this.REGEXP, this.ERROR];
+  for (var i = 0; i < builtins.length; i++) {
+    this.setProperty(builtins[i], 'prototype',
+        builtins[i].properties['prototype'],
+        Interpreter.NONCONFIGURABLE_READONLY_NONENUMERABLE_DESCRIPTOR);
+  }
   this.initMath(globalObject);
   this.initJSON(globalObject);
 
