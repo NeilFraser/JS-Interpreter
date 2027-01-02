@@ -90,7 +90,7 @@ function loadHarnesses() {
   return {baseHarness, extraHarnesses};
 }
 
-function runInProcess(tasks, opts) {
+async function runInProcess(tasks, opts) {
   const require = createRequire(import.meta.url);
   if (opts.compiled) {
     require(path.join(repoRoot, 'acorn_interpreter.js'));
@@ -103,7 +103,7 @@ function runInProcess(tasks, opts) {
   let done = 0;
   for (const task of tasks) {
     const source = fs.readFileSync(path.join(suiteRoot, task.id), 'utf8');
-    results.push(runSingleTest({
+    results.push(await runSingleTest({
       InterpreterClass,
       testId: task.id,
       source,
@@ -380,7 +380,7 @@ async function main() {
   };
 
   const results = jobs === 1 || tasks.length <= 25
-    ? runInProcess(tasks, runnerOpts)
+    ? await runInProcess(tasks, runnerOpts)
     : await runInWorkers(tasks, runnerOpts);
 
   results.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));

@@ -12,9 +12,8 @@ export const BASE_HARNESS_FILES = ['cth.js', 'sta.js', 'ed.js'];
 /** Default maximum interpreter steps per test before aborting as timeout. */
 export const DEFAULT_MAX_STEPS = 2_000_000;
 
-const HEADER_PATTERN = /^(?:(?:\s*\/\/.*)?\r?\n)*/;
 const TEST_RECORD_PATTERN =
-  /^((?:(?:\s*\/\/.*)?\r?\n)*)(?:\/\*\*?((?:\s|\S)*?)\*\/\s*\r?\n)?((?:\s|\S)*)$/;
+    /^((?:(?:\s*\/\/.*)?\r?\n)*)(?:\/\*\*?((?:\s|\S)*?)\*\/\s*\r?\n)?((?:\s|\S)*)$/;
 const STARS_PATTERN = /\s*\r?\n\s*\*\s?/g;
 const AT_ATTRS_PATTERN = /\s*\r?\n\s*\*\s*@/;
 const INCLUDE_PATTERN = /\$INCLUDE\s*\(\s*["']([^"']+)["']\s*\)/g;
@@ -188,6 +187,26 @@ function matchesNegativePattern(err, pattern) {
 }
 
 /**
+ * Execute an interpreter until it completes or hits `maxSteps`, yielding to
+ * the event loop whenever it is paused on an async call (such as a browser
+ * RegExp Web Worker when REGEXP_MODE === 2).
+ * @param {!Object} interpreter
+ * @param {!Object} Status
+ * @param {number} steps
+ * @param {number} maxSteps
+ * @returns {!Promise<number>}
+ */
+async function runToLimit(interpreter, Status, steps, maxSteps) {
+  while (steps < maxSteps && interpreter.step()) {
+    steps++;
+    if (interpreter.getStatus() === Status.ASYNC) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }
+  return steps;
+}
+
+/**
  * Execute a single Test262 ES5 test case in a fresh JS-Interpreter instance.
  * @param {{
  *   InterpreterClass: !Function,
@@ -199,7 +218,7 @@ function matchesNegativePattern(err, pattern) {
  *   extraHarnesses?: !Object<string, string>,
  *   maxSteps?: number,
  * }} opts
- * @returns {{
+ * @returns {!Promise<{
  *   key: string,
  *   id: string,
  *   mode: 'non-strict'|'strict',
@@ -207,9 +226,9 @@ function matchesNegativePattern(err, pattern) {
  *   code: string,
  *   error: string,
  *   steps: number,
- * }}
+ * }>}
  */
-export function runSingleTest(opts) {
+export async function runSingleTest(opts) {
   const {
     InterpreterClass,
     testId,
@@ -233,8 +252,8 @@ export function runSingleTest(opts) {
   // JS-Interpreter's createScope() sets globalScope.strict = true.
   const parts = [
     effectiveStrict
-      ? '"use strict";\nvar strict_mode = true;\n'
-      : 'var strict_mode = false;\n',
+        ? '"use strict";\nvar strict_mode = true;\n'
+        : 'var strict_mode = false;\n',
   ];
   for (const h of baseHarness) {
     parts.push(h.source);
@@ -262,9 +281,7 @@ export function runSingleTest(opts) {
   let steps = 0;
   try {
     interpreter = new InterpreterClass(harnessCode);
-    while (steps < maxSteps && interpreter.step()) {
-      steps++;
-    }
+    steps = await runToLimit(interpreter, InterpreterClass.Status, steps, maxSteps);
     if (steps >= maxSteps) {
       return {
         key,
@@ -303,9 +320,7 @@ export function runSingleTest(opts) {
 
   if (!thrown) {
     try {
-      while (steps < maxSteps && interpreter.step()) {
-        steps++;
-      }
+      steps = await runToLimit(interpreter, InterpreterClass.Status, steps, maxSteps);
       if (steps >= maxSteps) {
         return {
           key,

@@ -162,8 +162,8 @@ function main() {
     sectionCounts.set(sec, (sectionCounts.get(sec) || 0) + 1);
   }
   const sections = Array.from(sectionCounts.entries())
-    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-    .map(([name, count]) => ({name, count}));
+      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+      .map(([name, count]) => ({name, count}));
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -236,8 +236,8 @@ function main() {
         for (const entry of fs.readdirSync(harnessRoot, {withFileTypes: true})) {
           if (entry.isFile() && entry.name.endsWith('.js')) {
             extraHarnesses[entry.name] = fs.readFileSync(
-              path.join(harnessRoot, entry.name),
-              'utf8'
+                path.join(harnessRoot, entry.name),
+                'utf8'
             );
           }
         }
@@ -249,9 +249,9 @@ function main() {
         const includeIntl = url.searchParams.get('includeIntl') === 'true';
         const filterParam = url.searchParams.get('filter') || '';
         const filters = filterParam
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
         const files = allFiles.filter((rel) => {
           if (!includeIntl && rel.startsWith('intl402/')) return false;
           if (filters.length > 0) {

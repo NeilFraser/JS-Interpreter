@@ -23,7 +23,7 @@ if (compiled) {
 
 const InterpreterClass = globalThis.Interpreter;
 
-parentPort.on('message', (msg) => {
+parentPort.on('message', async (msg) => {
   if (!msg || !msg.tasks) return;
   const out = [];
   for (let i = 0; i < msg.tasks.length; i++) {
@@ -33,7 +33,7 @@ parentPort.on('message', (msg) => {
     }
     const fullPath = path.join(suiteRoot, task.id);
     const source = fs.readFileSync(fullPath, 'utf8');
-    out.push(runSingleTest({
+    out.push(await runSingleTest({
       InterpreterClass,
       testId: task.id,
       source,

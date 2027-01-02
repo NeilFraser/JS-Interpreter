@@ -55,7 +55,7 @@ self.addEventListener('message', async (event) => {
         if (item.mode) {
           // Explicit single-test execution (used for watchdog retries & re-run).
           const record = parseTestRecord(item.source, item.id);
-          out.push(runSingleTest({
+          out.push(await runSingleTest({
             InterpreterClass,
             testId: item.id,
             source: item.source,
@@ -69,7 +69,7 @@ self.addEventListener('message', async (event) => {
           const record = parseTestRecord(item.source, item.id);
           const modes = getTestModes(record, msg.modeOption);
           for (const mode of modes) {
-            out.push(runSingleTest({
+            out.push(await runSingleTest({
               InterpreterClass,
               testId: item.id,
               source: item.source,
